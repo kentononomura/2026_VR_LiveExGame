@@ -92,6 +92,14 @@ public static class PhotoEvaluator
 
     private static int CalculatePoseBonus(Animator animator)
     {
+        var timeline = animator.GetComponent<GameReactionTimeline>();
+        if (timeline != null && timeline.IsActive && timeline.Weight > 0.1f)
+        {
+            float highlight = 1f - Mathf.Abs(timeline.Progress - 0.5f) * 2f;
+            int timing = Mathf.RoundToInt(Mathf.SmoothStep(0f, 1f, highlight) * PoseTimingMaxScore);
+            return Mathf.Clamp(PoseActiveScore + timing + CalculateArmExpressionScore(animator), 0, 30);
+        }
+        if (timeline != null) return 0;
         bool hasSpecialPose = false;
         AnimatorStateInfo evaluatedState = default;
 

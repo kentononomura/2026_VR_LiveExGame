@@ -8,6 +8,8 @@ namespace UnityChan
 	{
 		public AnimationClip[] animations;
 		Animator anim;
+		GameReactionTimeline timeline;
+		GameReactionTimeline Timeline => timeline != null ? timeline : (timeline = GetComponent<GameReactionTimeline>());
 		public float delayWeight;
 		public bool isKeepFace = false;
 
@@ -40,7 +42,8 @@ namespace UnityChan
 			} else if (!isKeepFace) {
 				current = Mathf.Lerp (current, 0, delayWeight);
 			}
-			anim.SetLayerWeight (1, current);
+			if (Timeline != null) Timeline.SetFaceWeight(current);
+			else anim.SetLayerWeight (1, current);
 		}
 	 
 
@@ -66,7 +69,8 @@ namespace UnityChan
 		{
 			isKeepFace = true;
 			current = 1;
-			anim.CrossFade (str, 0);
+			if (Timeline != null) Timeline.ChangeFace(str);
+			else anim.CrossFade (str, 0);
 		}
 	}
 }

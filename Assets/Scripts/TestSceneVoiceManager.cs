@@ -126,6 +126,16 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
     [SerializeField] private float postRollDuration = 0.25f;
 
     [Header("Reaction Settings")]
+    [Tooltip("検証シーンと同じ時刻ベースのPlayableブレンドを使用します。")]
+    [SerializeField] private bool useReactionTimeline;
+    [SerializeField] private AnimationClip timelineHeart;
+    [SerializeField] private AnimationClip timelinePointing;
+    [SerializeField] private AnimationClip timelinePeace;
+    [SerializeField] private AnimationClip timelineWaving;
+    [SerializeField] private AvatarMask timelineUpperBodyMask;
+    [SerializeField] private AvatarMask timelineArmMask;
+    private GameReactionTimeline reactionTimeline;
+
     public float lookAtDuration = 3f;
     public float rigBlendSpeed = 5f;
 
@@ -1073,6 +1083,13 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
             {
                 lipSyncMouthPriority = unityChanObj.AddComponent<LipSyncMouthPriority>();
             }
+            if (useReactionTimeline && targetAnimator != null)
+            {
+                reactionTimeline = targetAnimator.GetComponent<GameReactionTimeline>();
+                if (reactionTimeline == null)
+                    reactionTimeline = targetAnimator.gameObject.AddComponent<GameReactionTimeline>();
+                reactionTimeline.Initialize(targetAnimator);
+            }
             SetupAnimationRigging(unityChanObj);
 
         }
@@ -1401,7 +1418,26 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
         }
 
         // 体のアニメーションを変更（上半身レイヤー）
-        if (targetAnimator != null && !string.IsNullOrEmpty(kr.bodyReactionName))
+        if (useReactionTimeline && reactionTimeline != null && !string.IsNullOrEmpty(kr.bodyReactionName))
+        {
+            AnimationClip clip = kr.bodyReactionName switch
+            {
+                "Heart" => timelineHeart,
+                "Pointing" => timelinePointing,
+                "Peace" or "Piece" or "Kiss" => timelinePeace,
+                "Waving" => timelineWaving,
+                _ => null
+            };
+            AvatarMask mask = kr.bodyReactionLayerName == "ArmReactionLayer"
+                ? timelineArmMask : timelineUpperBodyMask;
+            float fadeOut = kr.bodyReturnBlendDuration > 0
+                ? kr.bodyReturnBlendDuration : bodyReturnBlendDuration;
+            reactionStarted |= reactionTimeline.Play(kr.bodyReactionName, clip, mask,
+                bodyReactionBlendInDuration, fadeOut);
+            if (clip == null || mask == null)
+                Debug.LogError($"[VoiceReaction] Timeline assets missing for {kr.bodyReactionName}", this);
+        }
+        else if (!useReactionTimeline && targetAnimator != null && !string.IsNullOrEmpty(kr.bodyReactionName))
         {
             string requestedLayerName =
                 presentationMode == VoiceReactionPresentationMode.Legacy
@@ -1914,7 +1950,7 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
         yield return new WaitForSeconds(delay);
         // Keep the expression through the body reaction's return blend.
         // A new voice command cancels this coroutine before starting its face.
-        while (bodyReactionCoroutine != null)
+        while (bodyReactionCoroutine != null || (reactionTimeline != null && reactionTimeline.IsActive))
         {
             if (lipSyncMouthPriority != null)
             {
