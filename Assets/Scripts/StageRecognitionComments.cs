@@ -12,7 +12,7 @@ public sealed class StageRecognitionComments : MonoBehaviour
     [SerializeField] private TMP_FontAsset japaneseFont;
     [Min(0.5f)] [SerializeField] private float minimumTravelSeconds = 3f;
     [Min(0.5f)] [SerializeField] private float maximumTravelSeconds = 7f;
-    [Min(12f)] [SerializeField] private float fontSize = 320f;
+    [Min(12f)] [SerializeField] private float fontSize = 250f;
     [FormerlySerializedAs("maximumSimultaneousComments")]
     [Range(1, 6)] [SerializeField] private int copiesPerRecognition = 6;
     [Tooltip("スクリーンのローカル+Z側に表示する距離。")]

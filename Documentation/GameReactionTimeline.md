@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | ユニティちゃん | ハート | Reaction/Unitychan_Hart_v08_plot_Embed.fbx / Heart v08 |
 | こっち向いて・こっち見て | 指差し | Reaction/Unitychan_Yubisashi_03_plot_Embed.fbx / Pointing v03 |
-| かわいい（既存の別表記も含む） | ピース | Reaction/Unitychan_Kyururin_Piece_v08_plot_Embed.fbx / Kyururin Piece v08 |
+| かわいい（既存の別表記も含む） | 以前のリアクション（Kiss） | unitychan_WIN00.fbx |
 | 手を振って | 手振り | 既存の Waving を継続 |
 
 新クリップは Assets/UnityChan/Animations/Reaction 配下。以前修正した Humanoid 基準姿勢をそのまま使用する。旧 Kiss への割り当てを GameScene のみ Peace に変更した。
@@ -44,3 +44,8 @@ VR_GameScene の Hierarchy で TestSceneVoiceManager を選択し、Inspector �
 - オフ: 脚も含めてリアクションのモーションを再生する。ステージ上の移動を保護するため、Rootは引き続きダンス側を使用。
 
 Play中も変更できる。設定はリアクション要求時に取り込むため、切り替え後にもう一度コマンドを発声して確認する。再生中・予約済みのリアクションには遡って反映しない。Play中のInspector変更は停止すると元に戻るため、設定を保存する場合は編集モードで変更してシーンを保存する。Use Reaction Timeline がオンの場合に有効。
+
+
+## 2026-12-04の変更
+
+「かわいい」とその別表記5件を以前の Kiss ステートで使っていた unitychan_WIN00.fbx に戻した。Timeline Kiss に旧クリップを設定し、Peace / Piece の新クリップとは別に解決する。接続方式、脚の維持設定、ハート・指差し・手振りは変更していない。

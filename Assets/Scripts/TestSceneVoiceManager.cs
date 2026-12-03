@@ -134,6 +134,7 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
     [SerializeField] private AnimationClip timelineHeart;
     [SerializeField] private AnimationClip timelinePointing;
     [SerializeField] private AnimationClip timelinePeace;
+    [SerializeField] private AnimationClip timelineKiss;
     [SerializeField] private AnimationClip timelineWaving;
     [SerializeField] private AvatarMask timelineUpperBodyMask;
     [SerializeField] private AvatarMask timelineArmMask;
@@ -1427,7 +1428,8 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
             {
                 "Heart" => timelineHeart,
                 "Pointing" => timelinePointing,
-                "Peace" or "Piece" or "Kiss" => timelinePeace,
+                "Peace" or "Piece" => timelinePeace,
+                "Kiss" => timelineKiss,
                 "Waving" => timelineWaving,
                 _ => null
             };

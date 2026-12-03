@@ -95,6 +95,6 @@ MonoBehaviour:
   japaneseFont: {fileID: 11400000, guid: 9f217eb13199f324fb763b886144d607, type: 2}
   minimumTravelSeconds: 3
   maximumTravelSeconds: 7
-  fontSize: 320
+  fontSize: 250
   copiesPerRecognition: 6
   surfaceOffset: 0.02

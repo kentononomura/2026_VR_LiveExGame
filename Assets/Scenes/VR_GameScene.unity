@@ -969,7 +969,7 @@ MonoBehaviour:
   - commandId: Cute
     keyword: "\u304B\u308F\u3044\u3044"
     reactionName: smile3@unitychan
-    bodyReactionName: Peace
+    bodyReactionName: Kiss
     bodyReactionLayerName: 
     bodyReturnStartNormalizedTime: 0.875
     bodyReturnBlendDuration: 0.9
@@ -984,7 +984,7 @@ MonoBehaviour:
   - commandId: Cute
     keyword: "\u6CB3\u4E95"
     reactionName: smile3@unitychan
-    bodyReactionName: Peace
+    bodyReactionName: Kiss
     bodyReactionLayerName: 
     bodyReturnStartNormalizedTime: 0.875
     bodyReturnBlendDuration: 0.9
@@ -999,7 +999,7 @@ MonoBehaviour:
   - commandId: Cute
     keyword: "\u53EF\u611B\u3044"
     reactionName: smile3@unitychan
-    bodyReactionName: Peace
+    bodyReactionName: Kiss
     bodyReactionLayerName: 
     bodyReturnStartNormalizedTime: 0.875
     bodyReturnBlendDuration: 0.9
@@ -1014,7 +1014,7 @@ MonoBehaviour:
   - commandId: Cute
     keyword: "\u304B\u308F\u3044"
     reactionName: smile3@unitychan
-    bodyReactionName: Peace
+    bodyReactionName: Kiss
     bodyReactionLayerName: 
     bodyReturnStartNormalizedTime: 0.875
     bodyReturnBlendDuration: 0.9
@@ -1029,7 +1029,7 @@ MonoBehaviour:
   - commandId: Cute
     keyword: "\u5DDD\u4E95"
     reactionName: smile3@unitychan
-    bodyReactionName: Peace
+    bodyReactionName: Kiss
     bodyReactionLayerName: 
     bodyReturnStartNormalizedTime: 0.875
     bodyReturnBlendDuration: 0.9
@@ -1110,10 +1110,11 @@ MonoBehaviour:
   preRollDuration: 0.2
   postRollDuration: 0.25
   useReactionTimeline: 1
-  preserveDanceLegs: 0
+  preserveDanceLegs: 1
   timelineHeart: {fileID: 1547356088039643372, guid: 6c7d8a22352cf5241bcff3b5c3147acb, type: 3}
   timelinePointing: {fileID: -3175165495928315771, guid: 1481a973d5b0d3945a7b7701f34098de, type: 3}
   timelinePeace: {fileID: -3343559320054577611, guid: b3e8426e58923374aa86759e2bf232d0, type: 3}
+  timelineKiss: {fileID: 7400000, guid: e2538d48c03da46a8b0c3b59d39a4cab, type: 3}
   timelineWaving: {fileID: -203655887218126122, guid: 68b60f00ca93b3545b29a3daa912a747, type: 3}
   timelineUpperBodyMask: {fileID: 31900000, guid: 0b779ef89768c4a41b9c58bc4bf389ae, type: 2}
   timelineArmMask: {fileID: 31900000, guid: a14fbcb9839748818f2265cd5e72c81a, type: 2}

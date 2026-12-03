@@ -84,7 +84,7 @@ public class GameOverlayValidationRunner : MonoBehaviour
             var director = FindAnyObjectByType<StageDirector>();
             float waitUntil = Time.realtimeSinceStartup + 30;
             while (!director.TryGetAudienceMusicTime(out _) && Time.realtimeSinceStartup < waitUntil) yield return null;
-            foreach (string name in new[] { "Heart", "Pointing", "Peace", "Waving" })
+            foreach (string name in new[] { "Heart", "Pointing", "Kiss", "Waving" })
             {
                 var command = manager.keywordReactions.First(k => k.bodyReactionName == name);
                 float before = controller.GetCurrentAnimatorStateInfo(0).normalizedTime;
