@@ -737,6 +737,7 @@ MonoBehaviour:
   modelFolderName: vosk-model-small-ja-0.22
   customMicrophoneName: 
   showRecognitionLog: 1
+  recognitionComments: {fileID: 0}
   constrainRecognitionToCommands: 1
   recognitionGrammarPhrases:
   - "\u3053\u3063\u3061 \u5411\u3044\u3066"
@@ -1108,16 +1109,17 @@ MonoBehaviour:
   minimumBestMatchMargin: 0.05
   preRollDuration: 0.2
   postRollDuration: 0.25
-  lookAtDuration: 3
-  rigBlendSpeed: 5
-  showGazeDiagnostics: 0
   useReactionTimeline: 1
+  preserveDanceLegs: 0
   timelineHeart: {fileID: 1547356088039643372, guid: 6c7d8a22352cf5241bcff3b5c3147acb, type: 3}
   timelinePointing: {fileID: -3175165495928315771, guid: 1481a973d5b0d3945a7b7701f34098de, type: 3}
   timelinePeace: {fileID: -3343559320054577611, guid: b3e8426e58923374aa86759e2bf232d0, type: 3}
   timelineWaving: {fileID: -203655887218126122, guid: 68b60f00ca93b3545b29a3daa912a747, type: 3}
   timelineUpperBodyMask: {fileID: 31900000, guid: 0b779ef89768c4a41b9c58bc4bf389ae, type: 2}
   timelineArmMask: {fileID: 31900000, guid: a14fbcb9839748818f2265cd5e72c81a, type: 2}
+  lookAtDuration: 3
+  rigBlendSpeed: 5
+  showGazeDiagnostics: 0
   presentationMode: 1
   bodyReactionBlendInDuration: 0.3
   bodyReactionDuration: 2.5

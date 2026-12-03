@@ -128,6 +128,9 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
     [Header("Reaction Settings")]
     [Tooltip("検証シーンと同じ時刻ベースのPlayableブレンドを使用します。")]
     [SerializeField] private bool useReactionTimeline;
+    [InspectorName("リアクション中も脚のダンスを維持")]
+    [Tooltip("新しいタイムライン方式で使用します。オン: 脚はダンスを継続。オフ: 脚もリアクションのモーションを使用。Play中の変更は次に要求するリアクションから反映します。ステージ上の移動は変更しません。")]
+    [SerializeField] private bool preserveDanceLegs = true;
     [SerializeField] private AnimationClip timelineHeart;
     [SerializeField] private AnimationClip timelinePointing;
     [SerializeField] private AnimationClip timelinePeace;
@@ -1433,7 +1436,7 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
             float fadeOut = kr.bodyReturnBlendDuration > 0
                 ? kr.bodyReturnBlendDuration : bodyReturnBlendDuration;
             reactionStarted |= reactionTimeline.Play(kr.bodyReactionName, clip, mask,
-                bodyReactionBlendInDuration, fadeOut);
+                bodyReactionBlendInDuration, fadeOut, preserveDanceLegs);
             if (clip == null || mask == null)
                 Debug.LogError($"[VoiceReaction] Timeline assets missing for {kr.bodyReactionName}", this);
         }

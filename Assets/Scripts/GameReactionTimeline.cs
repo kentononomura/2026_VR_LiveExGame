@@ -14,6 +14,7 @@ public sealed class GameReactionTimeline : MonoBehaviour
     private RuntimeAnimatorController originalController;
     private AnimationLayerMixerPlayable mixer;
     private AnimationClipPlayable reaction;
+    private AvatarMask fullBodyMask;
     private double startedAt;
     private float duration, blendIn, blendOut;
     public float Weight { get; private set; }
@@ -49,9 +50,22 @@ public sealed class GameReactionTimeline : MonoBehaviour
         graph.Play();
     }
 
-    public bool Play(string name, AnimationClip clip, AvatarMask mask, float fadeIn, float fadeOut)
+    public bool Play(string name, AnimationClip clip, AvatarMask mask, float fadeIn, float fadeOut,
+        bool preserveDanceLegs = true)
     {
         if (!graph.IsValid() || clip == null || mask == null || clip.length <= 0) return false;
+        if (!preserveDanceLegs)
+        {
+            if (fullBodyMask == null)
+            {
+                fullBodyMask = new AvatarMask { name = "Game reaction full body (keep stage root)" };
+                for (int i = 0; i < (int)AvatarMaskBodyPart.LastBodyPart; i++)
+                    fullBodyMask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i, true);
+                // Pose the legs without replacing the live performance's stage movement.
+                fullBodyMask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Root, false);
+            }
+            mask = fullBodyMask;
+        }
         // Serialize requests: finish the current return before starting the latest command.
         // Replacing a fully weighted clip immediately would cause a pose discontinuity.
         if (IsActive)
@@ -128,6 +142,7 @@ public sealed class GameReactionTimeline : MonoBehaviour
     private void OnDestroy()
     {
         if (graph.IsValid()) graph.Destroy();
+        if (fullBodyMask != null) Destroy(fullBodyMask);
         if (targetAnimator != null && targetAnimator.runtimeAnimatorController == null)
             targetAnimator.runtimeAnimatorController = originalController;
     }
