@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
 
-/// <summary>Each final transcript starts six copies together, independently of command success.</summary>
+/// <summary>Each final transcript starts ten copies together, independently of command success.</summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(MeshFilter))]
 public sealed class StageRecognitionComments : MonoBehaviour
@@ -12,16 +12,17 @@ public sealed class StageRecognitionComments : MonoBehaviour
     [SerializeField] private TMP_FontAsset japaneseFont;
     [Min(0.5f)] [SerializeField] private float minimumTravelSeconds = 3f;
     [Min(0.5f)] [SerializeField] private float maximumTravelSeconds = 7f;
-    [Min(12f)] [SerializeField] private float fontSize = 250f;
+    [Min(12f)] [SerializeField] private float fontSize = 200f;
     [FormerlySerializedAs("maximumSimultaneousComments")]
-    [Range(1, 6)] [SerializeField] private int copiesPerRecognition = 6;
+    [Range(1, MaximumCopies)] [SerializeField] private int copiesPerRecognition = MaximumCopies;
     [Tooltip("スクリーンのローカル+Z側に表示する距離。")]
     [Min(0.001f)] [SerializeField] private float surfaceOffset = 0.02f;
 
     private const float CanvasWidth = 1920f;
+    private const int MaximumCopies = 10;
     private RectTransform canvasRect;
     private Material textMaterial;
-    private readonly List<CommentVisual> comments = new List<CommentVisual>(6);
+    private readonly List<CommentVisual> comments = new List<CommentVisual>(MaximumCopies);
 
     private sealed class CommentVisual
     {
@@ -36,8 +37,10 @@ public sealed class StageRecognitionComments : MonoBehaviour
     public void Enqueue(string transcript)
     {
         if (!isActiveAndEnabled || string.IsNullOrWhiteSpace(transcript)) return;
+        // Ignore unknown results before creating or replacing any visible comments.
+        if (transcript.IndexOf("[unk]", System.StringComparison.OrdinalIgnoreCase) >= 0) return;
         if (!EnsureDisplay()) return;
-        // Keep recognition spelling (including [unk]); only remove line breaks.
+        // Keep recognition spelling; only remove line breaks.
         string singleLine = transcript.Replace('\r', ' ').Replace('\n', ' ').Trim();
         // A new result replaces the previous group, so all copies start together
         // and always show the latest recognized words without waiting for a queue.
@@ -76,8 +79,8 @@ public sealed class StageRecognitionComments : MonoBehaviour
         textMaterial = new Material(japaneseFont.material);
         textMaterial.SetColor(ShaderUtilities.ID_OutlineColor, Color.black);
         textMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.2f);
-        // Reuse six text objects; each active comment owns its timing and position.
-        for (int index = 0; index < 6; index++) comments.Add(CreateComment(index));
+        // Reuse text objects; each active comment owns its timing and position.
+        for (int index = 0; index < MaximumCopies; index++) comments.Add(CreateComment(index));
         return true;
     }
 
