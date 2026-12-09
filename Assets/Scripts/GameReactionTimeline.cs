@@ -58,11 +58,9 @@ public sealed class GameReactionTimeline : MonoBehaviour
         {
             if (fullBodyMask == null)
             {
-                fullBodyMask = new AvatarMask { name = "Game reaction full body (keep stage root)" };
+                fullBodyMask = new AvatarMask { name = "Game reaction full body" };
                 for (int i = 0; i < (int)AvatarMaskBodyPart.LastBodyPart; i++)
                     fullBodyMask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i, true);
-                // Pose the legs without replacing the live performance's stage movement.
-                fullBodyMask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Root, false);
             }
             mask = fullBodyMask;
         }

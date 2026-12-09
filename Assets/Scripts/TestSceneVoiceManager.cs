@@ -129,7 +129,7 @@ public class TestSceneVoiceManager : MonoBehaviour, ISceneLoadReady
     [Tooltip("検証シーンと同じ時刻ベースのPlayableブレンドを使用します。")]
     [SerializeField] private bool useReactionTimeline;
     [InspectorName("リアクション中も脚のダンスを維持")]
-    [Tooltip("新しいタイムライン方式で使用します。オン: 脚はダンスを継続。オフ: 脚もリアクションのモーションを使用。Play中の変更は次に要求するリアクションから反映します。ステージ上の移動は変更しません。")]
+    [Tooltip("新しいタイムライン方式で使用します。オン: 脚はダンスを継続。オフ: 脚もリアクションのモーションを使用。Play中の変更は次に要求するリアクションから反映します。オフでは腰の高さとルートの動きもリアクションに合わせます。")]
     [SerializeField] private bool preserveDanceLegs = true;
     [SerializeField] private AnimationClip timelineHeart;
     [SerializeField] private AnimationClip timelinePointing;
