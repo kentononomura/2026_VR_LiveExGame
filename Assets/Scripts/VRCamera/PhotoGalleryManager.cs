@@ -15,6 +15,11 @@ public class PhotoData
 public static class PhotoGalleryManager
 {
     private static List<PhotoData> capturedPhotos = new List<PhotoData>();
+    internal static int Session { get; private set; }
+    internal static int PendingReadbacks { get; private set; }
+
+    internal static void BeginReadback() => PendingReadbacks++;
+    internal static void EndReadback() => PendingReadbacks--;
 
     public static List<PhotoData> GetPhotos()
     {
@@ -33,6 +38,7 @@ public static class PhotoGalleryManager
 
     public static void ClearPhotos()
     {
+        Session++;
         foreach (var photoData in capturedPhotos)
         {
             if (photoData != null && photoData.Texture != null)

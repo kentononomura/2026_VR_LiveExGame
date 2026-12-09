@@ -375,6 +375,10 @@ public class VRPhotoViewer : MonoBehaviour, ISceneLoadReady
 
     private IEnumerator PrepareResultPresentation()
     {
+        // A shutter just before the live ends can still have a GPU readback in flight.
+        float deadline = Time.realtimeSinceStartup + 2f;
+        while (PhotoGalleryManager.PendingReadbacks > 0 && Time.realtimeSinceStartup < deadline)
+            yield return null;
         photos = PhotoGalleryManager.GetPhotos();
         // 写真・Material・UIは黒画面中に確定するが、カウントアップとSEはまだ開始しない。
         UpdateScreenTexture(false);

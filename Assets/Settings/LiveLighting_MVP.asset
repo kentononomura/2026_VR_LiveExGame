@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73b018f55b8b4a5aa8080cc0ec53e38a, type: 3}
+  m_Name: LiveLighting_MVP
+  m_EditorClassIdentifier:
+  beamShader: {fileID: 4800000, guid: 86440b4868c04867b90c6ed77c6ece2e, type: 3}
+  floorProjectionShader: {fileID: 4800000, guid: 3b7215520bbb48ae8b74db2dcc2e28ea, type: 3}
+  floorProjectionStrength: 0.55
+  floorReflectionStrength: 0.18
+  skinMaterial: {fileID: 2100000, guid: 2be9eebdae2440f988020d62db60763a, type: 2}
+  bloom: 0.1
+  photoExposure: 0.15
+  opening:
+    label: Opening
+    seconds: 0
+    fadeSeconds: 0
+    color: {r: 0.35, g: 0.5, b: 1, a: 1}
+    wash: 0.12
+    beam: 0.48
+    width: 0.85
+    sweepDegrees: 0
+  cues:
+  - label: Intro
+    seconds: 0
+    fadeSeconds: 2
+    color: {r: 0.28, g: 0.49, b: 1, a: 1}
+    wash: 0.26
+    beam: 0.55
+    width: 0.9
+    sweepDegrees: 3
+  - label: Verse
+    seconds: 18
+    fadeSeconds: 2
+    color: {r: 0.48, g: 0.78, b: 1, a: 1}
+    wash: 0.38
+    beam: 0.28
+    width: 0.75
+    sweepDegrees: 4
+  - label: Build
+    seconds: 42
+    fadeSeconds: 3
+    color: {r: 0.67, g: 0.42, b: 1, a: 1}
+    wash: 0.52
+    beam: 0.55
+    width: 0.9
+    sweepDegrees: 8
+  - label: Chorus
+    seconds: 60
+    fadeSeconds: 1.5
+    color: {r: 1, g: 0.42, b: 0.7, a: 1}
+    wash: 0.74
+    beam: 0.9
+    width: 1.1
+    sweepDegrees: 15
+  - label: Second Section
+    seconds: 105
+    fadeSeconds: 3
+    color: {r: 0.3, g: 0.85, b: 1, a: 1}
+    wash: 0.56
+    beam: 0.68
+    width: 0.95
+    sweepDegrees: 9
+  - label: Breakdown
+    seconds: 178
+    fadeSeconds: 3
+    color: {r: 0.48, g: 0.39, b: 1, a: 1}
+    wash: 0.2
+    beam: 0.15
+    width: 0.7
+    sweepDegrees: 2
+  - label: Finale
+    seconds: 200
+    fadeSeconds: 2
+    color: {r: 1, g: 0.66, b: 0.32, a: 1}
+    wash: 0.85
+    beam: 1
+    width: 1.2
+    sweepDegrees: 17
+  - label: Outro
+    seconds: 234
+    fadeSeconds: 3
+    color: {r: 0.42, g: 0.55, b: 1, a: 1}
+    wash: 0.2
+    beam: 0.2
+    width: 0.8
+    sweepDegrees: 0

@@ -1,6 +1,10 @@
 using System.Collections;
+using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 [DefaultExecutionOrder(10001)]
 public class VRPhoneCamera : MonoBehaviour
@@ -51,6 +55,9 @@ public class VRPhoneCamera : MonoBehaviour
     private Material originalScreenMaterial;
     private bool isFlashActive = false;
     private bool isTriggerDown = false;
+    private Coroutine captureFrame;
+    private Coroutine flashRoutine;
+    private bool readbackPending;
 
     // Zoom state
     private float currentZoomLevel = 1.0f;
@@ -74,6 +81,8 @@ public class VRPhoneCamera : MonoBehaviour
 
         if (viewfinderCamera != null)
         {
+            var cameraData = viewfinderCamera.GetUniversalAdditionalCameraData();
+            cameraData.volumeLayerMask |= LayerMask.GetMask("PhotoVolume");
             // 画面と保存写真に共通の映像から、飛行ハートだけを除外する。
             viewfinderCamera.cullingMask &=
                 ~LayerMask.GetMask(PenlightHeartFeature.FlyingHeartLayerName);
@@ -193,6 +202,14 @@ public class VRPhoneCamera : MonoBehaviour
 
     private void OnDisable()
     {
+        if (captureFrame != null) StopCoroutine(captureFrame);
+        captureFrame = null;
+        if (flashRoutine != null) StopCoroutine(flashRoutine);
+        flashRoutine = null;
+        if (isFlashActive && screenRenderer != null) screenRenderer.sharedMaterial = originalScreenMaterial;
+        isFlashActive = false;
+        isTriggerDown = false;
+
         if (shootAction != null && shootAction.action != null)
         {
             shootAction.action.performed -= OnShootPerformed;
@@ -318,6 +335,7 @@ public class VRPhoneCamera : MonoBehaviour
     [ContextMenu("Capture Photo")]
     public void CapturePhoto()
     {
+        if (!isActiveAndEnabled || captureFrame != null || readbackPending) return;
         if (viewfinderCamera == null || viewfinderTexture == null)
         {
             Debug.LogError("VRPhoneCamera: Viewfinder Camera or RenderTexture reference is missing!");
@@ -331,85 +349,144 @@ public class VRPhoneCamera : MonoBehaviour
         }
 
         // 2. Play flash effect
-        if (!isFlashActive)
+        if (!isFlashActive && screenRenderer != null && flashMaterial != null)
         {
-            StartCoroutine(FlashRoutine());
+            flashRoutine = StartCoroutine(FlashRoutine());
         }
 
         // 3. Capture image from RenderTexture
-        StartCoroutine(CapturePixelsRoutine());
+        captureFrame = StartCoroutine(CapturePixelsRoutine());
     }
 
     private IEnumerator FlashRoutine()
     {
         isFlashActive = true;
-        if (screenRenderer != null && flashMaterial != null)
-        {
-            screenRenderer.material = flashMaterial;
-            yield return new WaitForSeconds(flashDuration);
-            screenRenderer.material = originalScreenMaterial;
-        }
+        screenRenderer.sharedMaterial = flashMaterial;
+        yield return new WaitForSecondsRealtime(flashDuration);
+        if (screenRenderer != null) screenRenderer.sharedMaterial = originalScreenMaterial;
         isFlashActive = false;
+        flashRoutine = null;
     }
 
     private IEnumerator CapturePixelsRoutine()
     {
-        // Wait for end of frame to ensure RenderTexture is fully rendered
         yield return new WaitForEndOfFrame();
+        captureFrame = null;
 
-        RenderTexture.active = viewfinderTexture;
-        Texture2D photo = new Texture2D(viewfinderTexture.width, viewfinderTexture.height, TextureFormat.RGB24, false);
-        photo.ReadPixels(new Rect(0, 0, viewfinderTexture.width, viewfinderTexture.height), 0, 0);
-        photo.Apply();
-        RenderTexture.active = null;
-
-        // --- 自動回転ロジック（重力センサー風の傾き検知） ---
         float zAngle = GetSignedRollAngle();
-
-        if (zAngle >= landscapeTiltThreshold && zAngle <= (180f - landscapeTiltThreshold))
+        float tilt = Mathf.Abs(zAngle);
+        int rotation = tilt >= landscapeTiltThreshold && tilt <= 180f - landscapeTiltThreshold
+            ? (zAngle < 0 ? 1 : -1) : 0;
+        // Sample composition and pose before the GPU request can introduce a delay.
+        PhotoData data = PhotoEvaluator.EvaluateScene(viewfinderCamera, null);
+        int session = PhotoGalleryManager.Session;
+        GraphicsFormat format = QualitySettings.activeColorSpace == ColorSpace.Linear
+            ? GraphicsFormat.R8G8B8A8_SRGB : GraphicsFormat.R8G8B8A8_UNorm;
+        if (!SystemInfo.supportsAsyncGPUReadback ||
+            !SystemInfo.IsFormatSupported(format, GraphicsFormatUsage.Render) ||
+            !SystemInfo.IsFormatSupported(format, GraphicsFormatUsage.ReadPixels))
         {
-            photo = RotateTexture(photo, false);
+            StorePhoto(data, ReadPhoto(viewfinderTexture, rotation));
+            yield break;
         }
-        else if (zAngle <= -landscapeTiltThreshold && zAngle >= (-180f + landscapeTiltThreshold))
+
+        // Retain a resolved snapshot while the next preview frames are rendered.
+        RenderTexture snapshot = RenderTexture.GetTemporary(
+            new RenderTextureDescriptor(viewfinderTexture.width, viewfinderTexture.height, format, 0));
+        RenderTexture previous = RenderTexture.active;
+        bool previousSrgb = GL.sRGBWrite;
+        readbackPending = true;
+        PhotoGalleryManager.BeginReadback();
+        bool submitted = false;
+        try
         {
-            photo = RotateTexture(photo, true);
+            GL.sRGBWrite = snapshot.sRGB;
+            Graphics.Blit(viewfinderTexture, snapshot);
+            AsyncGPUReadback.Request(snapshot, 0, request =>
+            {
+                try
+                {
+                    if (session != PhotoGalleryManager.Session) return;
+                    Texture2D photo = request.hasError
+                        ? ReadPhoto(snapshot, rotation)
+                        : CreatePhoto(request.GetData<Color32>(), snapshot.width, snapshot.height, rotation);
+                    StorePhoto(data, photo);
+                }
+                finally
+                {
+                    FinishReadback(snapshot);
+                }
+            });
+            submitted = true;
         }
-
-        // Evaluate the photo using PhotoEvaluator
-        PhotoData data = PhotoEvaluator.EvaluateScene(viewfinderCamera, photo);
-
-        // Store in static manager
-        PhotoGalleryManager.AddPhoto(data);
-        Debug.Log($"VRPhoneCamera: Captured photo #{PhotoGalleryManager.GetPhotos().Count} (Z-Angle: {zAngle:F1}) - Score: {data.TotalScore} Rank: {data.Rank}");
+        finally
+        {
+            GL.sRGBWrite = previousSrgb;
+            RenderTexture.active = previous;
+            if (!submitted) FinishReadback(snapshot);
+        }
     }
 
-    private Texture2D RotateTexture(Texture2D originalTexture, bool clockwise)
+    private void FinishReadback(RenderTexture snapshot)
     {
-        Color32[] original = originalTexture.GetPixels32();
-        int w = originalTexture.width;
-        int h = originalTexture.height;
-        int nw = h; // 新しい幅は元の高さ
-        int nh = w; // 新しい高さは元の幅
-        Color32[] rotated = new Color32[original.Length];
+        RenderTexture.ReleaseTemporary(snapshot);
+        readbackPending = false;
+        PhotoGalleryManager.EndReadback();
+    }
 
-        for (int y = 0; y < h; y++)
+    private static void StorePhoto(PhotoData data, Texture2D photo)
+    {
+        data.Texture = photo;
+        PhotoGalleryManager.AddPhoto(data);
+        Debug.Log($"VRPhoneCamera: Captured photo with score {data.TotalScore}, rank {data.Rank}.");
+    }
+
+    private static Texture2D ReadPhoto(RenderTexture source, int rotation)
+    {
+        var photo = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
+        RenderTexture previous = RenderTexture.active;
+        try
         {
-            for (int x = 0; x < w; x++)
+            RenderTexture.active = source;
+            photo.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0, false);
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+        }
+        if (rotation == 0)
+        {
+            photo.Apply(false, true);
+            return photo;
+        }
+        Texture2D rotated = CreatePhoto(photo.GetRawTextureData<Color32>(), source.width, source.height, rotation);
+        Destroy(photo);
+        return rotated;
+    }
+
+    private static Texture2D CreatePhoto(NativeArray<Color32> pixels, int width, int height, int rotation)
+    {
+        var photo = new Texture2D(rotation == 0 ? width : height, rotation == 0 ? height : width,
+            TextureFormat.RGBA32, false);
+        NativeArray<Color32> destination = photo.GetRawTextureData<Color32>();
+        if (rotation == 0)
+        {
+            pixels.CopyTo(destination);
+        }
+        else
+        {
+            bool clockwise = rotation > 0;
+            for (int y = 0; y < height; y++)
             {
-                int originalIndex = y * w + x;
-                int X = clockwise ? y : (h - 1 - y);
-                int Y = clockwise ? (w - 1 - x) : x;
-                rotated[Y * nw + X] = original[originalIndex];
+                for (int x = 0; x < width; x++)
+                {
+                    int newX = clockwise ? y : height - 1 - y;
+                    int newY = clockwise ? width - 1 - x : x;
+                    destination[newY * height + newX] = pixels[y * width + x];
+                }
             }
         }
-
-        Texture2D rotatedTexture = new Texture2D(nw, nh, originalTexture.format, false);
-        rotatedTexture.SetPixels32(rotated);
-        rotatedTexture.Apply();
-        
-        // メモリリーク防止のため元の回転前テクスチャは破棄する
-        Destroy(originalTexture);
-        
-        return rotatedTexture;
+        photo.Apply(false, true);
+        return photo;
     }
 }

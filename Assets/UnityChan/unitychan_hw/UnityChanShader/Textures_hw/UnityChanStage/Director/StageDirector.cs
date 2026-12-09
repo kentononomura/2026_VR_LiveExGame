@@ -17,6 +17,11 @@ public class StageDirector : MonoBehaviour, ISceneLoadReady
     public GameObject[] prefabsOnTimeline;
     public GameObject[] miscPrefabs;
 
+    [Header("Live Lighting")]
+    [SerializeField] private LiveLightingSequence liveLighting;
+    [SerializeField] private AudienceCircleFacing lightingAudience;
+    [SerializeField] private ReflectionProbe stageReflectionProbe;
+
     [Tooltip("生成するUnityちゃんの全軸に適用する拡大率。1で元のサイズです。")]
     [Min(0.01f)] public float unityChanScaleMultiplier = 1f;
 
@@ -161,15 +166,43 @@ public class StageDirector : MonoBehaviour, ISceneLoadReady
         }
 
         initializationStatus = "ステージ演出を準備中";
+        Light characterLight = null;
+        Transform visualizerFloor = null;
         if (miscPrefabs != null)
         {
             foreach (GameObject prefab in miscPrefabs)
             {
                 if (prefab != null)
                 {
-                    yield return InstantiateForLoading(prefab, null);
+                    yield return InstantiateForLoading(prefab, instance =>
+                    {
+                        if (liveLighting != null && prefab.name == "CharacterLight")
+                            characterLight = instance.GetComponent<Light>();
+                        if (liveLighting != null && prefab.name == "Visualizer")
+                            visualizerFloor = instance.transform.Find("BaseFloor");
+                    });
                 }
                 yield return null;
+            }
+        }
+
+        if (liveLighting != null && liveLighting.beamShader != null && liveLighting.skinMaterial != null)
+        {
+            GameObject stage = System.Array.Find(objectsNeedsActivation,
+                instance => instance != null && instance.GetComponent<PropActivator>() != null &&
+                    instance.transform.Find("Stage Lights Group") != null);
+            GameObject idol = System.Array.Find(objectsOnTimeline,
+                instance => instance != null && instance.GetComponentInChildren<UnityChan.FaceUpdate>(true) != null);
+            if (stage != null && idol != null && characterLight != null)
+            {
+                var rig = new GameObject("Live Lighting").AddComponent<LiveLightingController>();
+                rig.transform.SetParent(transform);
+                rig.Initialize(this, liveLighting, stage, idol, characterLight,
+                    lightingAudience != null ? lightingAudience.GetComponent<Renderer>() : null, visualizerFloor);
+            }
+            else
+            {
+                Debug.LogWarning("[StageDirector] Live lighting requires the stage, idol and CharacterLight.", this);
             }
         }
 
@@ -223,6 +256,8 @@ public class StageDirector : MonoBehaviour, ISceneLoadReady
         initializationStatus = "初回描画を安定化中";
         yield return null;
         yield return null;
+        if (stageReflectionProbe != null && stageReflectionProbe.isActiveAndEnabled)
+            yield return PrepareStageReflection(visualizerFloor);
 
         // ロード完了を先に通知してフェーダーを進める。ただし、この時点では
         // Directorを停止したままにし、StartMusicのAnimation Eventを発火させない。
@@ -244,6 +279,39 @@ public class StageDirector : MonoBehaviour, ISceneLoadReady
         SetPerformanceAnimatorSpeed(1f);
         initializationStatus = "演出開始済み";
         Debug.Log("[StageDirector] フェードイン・開演前の歓声完了後にパフォーマンスを開始しました。");
+    }
+
+    private IEnumerator PrepareStageReflection(Transform visualizerFloor)
+    {
+        initializationStatus = "ステージの反射を準備中";
+        int renderId = stageReflectionProbe.RenderProbe();
+        float deadline = Time.realtimeSinceStartup + 1.25f;
+        if (renderId >= 0)
+        {
+            while (!stageReflectionProbe.IsFinishedRendering(renderId) &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+        }
+
+        if (renderId < 0 || !stageReflectionProbe.IsFinishedRendering(renderId) ||
+            stageReflectionProbe.texture == null)
+        {
+            stageReflectionProbe.enabled = false;
+            Debug.LogWarning("[StageDirector] Stage reflection capture did not finish. Using environment reflections.", this);
+            yield break;
+        }
+
+        if (liveLighting != null && liveLighting.floorReflectionStrength > 0f &&
+            visualizerFloor != null && visualizerFloor.parent.TryGetComponent(out MeshRenderer floor))
+        {
+            var properties = new MaterialPropertyBlock();
+            floor.GetPropertyBlock(properties);
+            properties.SetTexture("_StageProbeCube", stageReflectionProbe.texture);
+            properties.SetVector("_StageProbeDecode", stageReflectionProbe.textureHDRDecodeValues);
+            properties.SetFloat("_StageProbeStrength", liveLighting.floorReflectionStrength);
+            floor.SetPropertyBlock(properties);
+        }
+        Debug.Log("[StageDirector] Stage reflection captured.", this);
     }
 
     private IEnumerator PlayOpeningCheer()

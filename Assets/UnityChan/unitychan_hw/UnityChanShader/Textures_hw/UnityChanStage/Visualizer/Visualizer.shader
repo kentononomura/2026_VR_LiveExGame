@@ -15,6 +15,9 @@ Shader "Custom/Visualizer"
 		_GridColor ("GridColor", Vector) = (0.2, 0.3, 0.5)
 		_GridEmission ("GridEmission", Float) = 8.0
 		_ReflectionStrength ("ReflectionStrength", Float) = 0.2
+		[HideInInspector] _StageProbeCube ("Stage Reflection", Cube) = "" {}
+		[HideInInspector] _StageProbeDecode ("Stage Reflection Decode", Vector) = (1, 1, 0, 0)
+		[HideInInspector] _StageProbeStrength ("Stage Reflection Strength", Float) = 0
 	}
 	SubShader
 	{
@@ -34,6 +37,10 @@ Shader "Custom/Visualizer"
 			#pragma multi_compile_instancing
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+			#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/EntityLighting.hlsl"
+
+			TEXTURECUBE(_StageProbeCube);
+			SAMPLER(sampler_StageProbeCube);
 
 			struct Attributes
 			{
@@ -64,6 +71,8 @@ Shader "Custom/Visualizer"
 				float4 _GridColor;
 				float _GridEmission;
 				float _ReflectionStrength;
+				float4 _StageProbeDecode;
+				float _StageProbeStrength;
 			CBUFFER_END
 
 			float iq_rand(float p)
@@ -170,6 +179,16 @@ Shader "Custom/Visualizer"
 				float3 emission = baseColor;
 				emission += trails * (0.5 + _Spectra.xyz * _RingEmission);
 				emission += _GridColor.xyz * (grid * circle) * _GridEmission;
+
+				[branch] if (_StageProbeStrength > 0.0)
+				{
+					float3 viewDir = GetWorldSpaceNormalizeViewDir(input.positionWS);
+					float3 reflectionDir = reflect(-viewDir, float3(0, 1, 0));
+					half4 encoded = SAMPLE_TEXTURECUBE_LOD(_StageProbeCube, sampler_StageProbeCube, reflectionDir, 2);
+					half3 reflection = DecodeHDREnvironment(encoded, _StageProbeDecode);
+					half grazing = 1.0h - saturate(viewDir.y);
+					emission += min(reflection, 1.0h) * _StageProbeStrength * lerp(0.25h, 1.0h, grazing * grazing);
+				}
 
 				return half4(emission, 1.0);
 			}
