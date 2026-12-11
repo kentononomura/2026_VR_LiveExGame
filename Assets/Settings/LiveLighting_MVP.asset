@@ -13,10 +13,17 @@ MonoBehaviour:
   m_Name: LiveLighting_MVP
   m_EditorClassIdentifier:
   beamShader: {fileID: 4800000, guid: 86440b4868c04867b90c6ed77c6ece2e, type: 3}
+  beamSourceStrength: 0.7
   floorProjectionShader: {fileID: 4800000, guid: 3b7215520bbb48ae8b74db2dcc2e28ea, type: 3}
   floorProjectionStrength: 0.55
+  wallProjectionShader: {fileID: 4800000, guid: 44fa82cd2c204079b8a7ad82ccbd6cf9, type: 3}
+  wallProjectionStrength: 0.26
   floorReflectionStrength: 0.18
   skinMaterial: {fileID: 2100000, guid: 2be9eebdae2440f988020d62db60763a, type: 2}
+  hairRimShader: {fileID: 4800000, guid: 2c5d2f6fb47543fdb2a5a02c48937ffa, type: 3}
+  hairRimStrength: 0.28
+  stageLedMaterial: {fileID: 2100000, guid: 70dd9bb2e5924ae3ae5ec3963c048457, type: 2}
+  stageLedStrength: 0.8
   bloom: 0.1
   photoExposure: 0.15
   opening:
@@ -37,57 +44,105 @@ MonoBehaviour:
     beam: 0.55
     width: 0.9
     sweepDegrees: 3
-  - label: Verse
-    seconds: 18
-    fadeSeconds: 2
+  - label: Intro Full Band
+    seconds: 13.97
+    fadeSeconds: 0.86
+    color: {r: 0.28, g: 0.68, b: 1, a: 1}
+    wash: 0.43
+    beam: 0.61
+    width: 0.95
+    sweepDegrees: 7
+  - label: Verse 1
+    seconds: 27.68
+    fadeSeconds: 1.71
     color: {r: 0.48, g: 0.78, b: 1, a: 1}
     wash: 0.38
     beam: 0.28
     width: 0.75
     sweepDegrees: 4
-  - label: Build
-    seconds: 42
-    fadeSeconds: 3
+  - label: Pre-Chorus 1
+    seconds: 41.4
+    fadeSeconds: 3.43
     color: {r: 0.67, g: 0.42, b: 1, a: 1}
     wash: 0.52
     beam: 0.55
     width: 0.9
     sweepDegrees: 8
-  - label: Chorus
-    seconds: 60
-    fadeSeconds: 1.5
+  - label: Chorus 1
+    seconds: 58.54
+    fadeSeconds: 0.86
     color: {r: 1, g: 0.42, b: 0.7, a: 1}
     wash: 0.74
     beam: 0.9
     width: 1.1
     sweepDegrees: 15
-  - label: Second Section
-    seconds: 105
-    fadeSeconds: 3
+  - label: Interlude
+    seconds: 89.4
+    fadeSeconds: 1.71
     color: {r: 0.3, g: 0.85, b: 1, a: 1}
     wash: 0.56
     beam: 0.68
     width: 0.95
     sweepDegrees: 9
-  - label: Breakdown
-    seconds: 178
-    fadeSeconds: 3
+  - label: Verse 2
+    seconds: 99.68
+    fadeSeconds: 1.71
+    color: {r: 0.38, g: 0.74, b: 1, a: 1}
+    wash: 0.35
+    beam: 0.30
+    width: 0.76
+    sweepDegrees: 4
+  - label: Pre-Chorus 2
+    seconds: 113.4
+    fadeSeconds: 3.43
+    color: {r: 0.73, g: 0.44, b: 1, a: 1}
+    wash: 0.55
+    beam: 0.60
+    width: 0.94
+    sweepDegrees: 9
+  - label: Chorus 2
+    seconds: 130.54
+    fadeSeconds: 0.86
+    color: {r: 1, g: 0.42, b: 0.7, a: 1}
+    wash: 0.77
+    beam: 0.92
+    width: 1.1
+    sweepDegrees: 15
+  - label: Bridge
+    seconds: 162.25
+    fadeSeconds: 1.71
     color: {r: 0.48, g: 0.39, b: 1, a: 1}
     wash: 0.2
     beam: 0.15
     width: 0.7
     sweepDegrees: 2
-  - label: Finale
-    seconds: 200
-    fadeSeconds: 2
+  - label: Finale Build
+    seconds: 185.4
+    fadeSeconds: 1.71
+    color: {r: 0.88, g: 0.39, b: 0.75, a: 1}
+    wash: 0.52
+    beam: 0.58
+    width: 0.95
+    sweepDegrees: 8
+  - label: Final Chorus
+    seconds: 188.82
+    fadeSeconds: 0.86
     color: {r: 1, g: 0.66, b: 0.32, a: 1}
     wash: 0.85
     beam: 1
     width: 1.2
     sweepDegrees: 17
   - label: Outro
-    seconds: 234
-    fadeSeconds: 3
+    seconds: 219.68
+    fadeSeconds: 1.71
+    color: {r: 0.35, g: 0.67, b: 1, a: 1}
+    wash: 0.40
+    beam: 0.45
+    width: 0.86
+    sweepDegrees: 5
+  - label: End Hold
+    seconds: 231.68
+    fadeSeconds: 1.71
     color: {r: 0.42, g: 0.55, b: 1, a: 1}
     wash: 0.2
     beam: 0.2

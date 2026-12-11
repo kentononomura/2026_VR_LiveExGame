@@ -3,6 +3,7 @@ Shader "Live/Beam"
     Properties
     {
         [HDR] _BeamColor("Beam Color", Color) = (0.3, 0.4, 0.7, 1)
+        [HDR] _SourceColor("Source Color", Color) = (0, 0, 0, 1)
     }
     SubShader
     {
@@ -24,6 +25,7 @@ Shader "Live/Beam"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BeamColor;
+                half4 _SourceColor;
             CBUFFER_END
 
             struct Attributes
@@ -39,7 +41,7 @@ Shader "Live/Beam"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
-                half length01 : TEXCOORD2;
+                half2 beamData : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -51,7 +53,7 @@ Shader "Live/Beam"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.length01 = input.uv.y;
+                output.beamData = input.uv;
                 return output;
             }
 
@@ -61,8 +63,13 @@ Shader "Live/Beam"
                 float3 toEye = GetWorldSpaceViewDir(input.positionWS);
                 half facing = saturate(dot(SafeNormalize(toEye), normalize(input.normalWS)));
                 half distanceFade = smoothstep(0.35, 0.9, length(toEye));
-                half axialFade = smoothstep(0, 0.04, input.length01)
-                    * (1 - smoothstep(0.12, 1, input.length01));
+                if (input.beamData.x > 0.5h)
+                {
+                    half core = smoothstep(0.08h, 0.86h, facing);
+                    return half4(_SourceColor.rgb * (core * distanceFade), 0);
+                }
+                half axialFade = smoothstep(0, 0.04, input.beamData.y)
+                    * (1 - smoothstep(0.12, 1, input.beamData.y));
                 return half4(_BeamColor.rgb * (facing * facing * distanceFade * axialFade), 0);
             }
             ENDHLSL

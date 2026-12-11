@@ -18,10 +18,17 @@ public sealed class LiveLightingSequence : ScriptableObject
     }
 
     public Shader beamShader;
+    [Range(0, 1)] public float beamSourceStrength = 0.7f;
     public Shader floorProjectionShader;
     [Range(0, 1)] public float floorProjectionStrength = 0.55f;
+    public Shader wallProjectionShader;
+    [Range(0, 0.5f)] public float wallProjectionStrength = 0.26f;
     [Range(0, 0.5f)] public float floorReflectionStrength = 0.18f;
     public Material skinMaterial;
+    public Shader hairRimShader;
+    [Range(0, 0.5f)] public float hairRimStrength = 0.28f;
+    public Material stageLedMaterial;
+    [Range(0, 1)] public float stageLedStrength = 0.8f;
     [Range(0, 0.3f)] public float bloom = 0.1f;
     [Range(0, 0.5f)] public float photoExposure = 0.15f;
     public Cue opening;

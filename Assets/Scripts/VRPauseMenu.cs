@@ -11,6 +11,8 @@ public class VRPauseMenu : MonoBehaviour
 {
     private static VRPauseMenu instance;
     private GameObject menuUI;
+    private Button fullLightingButton;
+    private Button reducedLightingButton;
     private bool isPaused = false;
     private bool isPersistentSettingsMenu = false;
     private float previousTimeScale = 1f;
@@ -137,6 +139,7 @@ public class VRPauseMenu : MonoBehaviour
         SyncVolumeSlider();
         SetResumeButtonVisible(false);
         SetTitleButtonVisible(isResultScene);
+        SetLightingButtonsVisible(false);
         VRMenuPlacementAnchor sceneAnchor = FindSceneMenuAnchor(activeSceneName);
         bool showMicrophoneIndicator =
             isTitleScene &&
@@ -461,6 +464,7 @@ public class VRPauseMenu : MonoBehaviour
             SyncVolumeSlider();
             SetResumeButtonVisible(true);
             SetTitleButtonVisible(true);
+            SetLightingButtonsVisible(SceneManager.GetActiveScene().name == TestSceneName);
 
             menuUI.SetActive(true);
             Debug.Log("[VRPauseMenu] Pause menu set to active.");
@@ -589,6 +593,9 @@ public class VRPauseMenu : MonoBehaviour
         Button resumeBtn = menuUI.transform.Find("Panel/ResumeBtn").GetComponent<Button>();
         if (resumeBtn != null)
         {
+            fullLightingButton = CreateLightingButton(resumeBtn, -155f, false);
+            reducedLightingButton = CreateLightingButton(resumeBtn, 155f, true);
+            SetLightingButtonsVisible(false);
             resumeBtn.onClick.AddListener(ResumeGame);
         }
 
@@ -616,6 +623,43 @@ public class VRPauseMenu : MonoBehaviour
         }
 
         menuUI.SetActive(false);
+    }
+
+    private Button CreateLightingButton(Button template, float x, bool reduced)
+    {
+        Button button = Instantiate(template, template.transform.parent, false);
+        button.name = reduced ? "ReducedLightingBtn" : "FullLightingBtn";
+        var rect = (RectTransform)button.transform;
+        rect.anchoredPosition = new Vector2(x, -45);
+        rect.sizeDelta = new Vector2(290, 42);
+        Text label = button.GetComponentInChildren<Text>(true);
+        if (label != null) label.fontSize = 24;
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(() =>
+        {
+            LiveLightingPreferences.SetReducedEffects(reduced);
+            SyncLightingButtons();
+        });
+        return button;
+    }
+
+    private void SetLightingButtonsVisible(bool visible)
+    {
+        if (fullLightingButton == null || reducedLightingButton == null) return;
+        fullLightingButton.gameObject.SetActive(visible);
+        reducedLightingButton.gameObject.SetActive(visible);
+        if (visible) SyncLightingButtons();
+    }
+
+    private void SyncLightingButtons()
+    {
+        bool reduced = LiveLightingPreferences.ReducedEffects;
+        fullLightingButton.interactable = reduced;
+        reducedLightingButton.interactable = !reduced;
+        Text fullLabel = fullLightingButton.GetComponentInChildren<Text>(true);
+        Text reducedLabel = reducedLightingButton.GetComponentInChildren<Text>(true);
+        if (fullLabel != null) fullLabel.text = reduced ? "Lighting: Full" : "Lighting: Full (On)";
+        if (reducedLabel != null) reducedLabel.text = reduced ? "Lighting: Reduced (On)" : "Lighting: Reduced";
     }
 
     private void SetMenuLayerToUI()
