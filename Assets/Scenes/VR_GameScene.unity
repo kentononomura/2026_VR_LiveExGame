@@ -1110,7 +1110,7 @@ MonoBehaviour:
   preRollDuration: 0.2
   postRollDuration: 0.25
   useReactionTimeline: 1
-  preserveDanceLegs: 1
+  preserveDanceLegs: 0
   timelineHeart: {fileID: 1547356088039643372, guid: 6c7d8a22352cf5241bcff3b5c3147acb, type: 3}
   timelinePointing: {fileID: -3175165495928315771, guid: 1481a973d5b0d3945a7b7701f34098de, type: 3}
   timelinePeace: {fileID: -3343559320054577611, guid: b3e8426e58923374aa86759e2bf232d0, type: 3}
