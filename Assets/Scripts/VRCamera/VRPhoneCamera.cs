@@ -5,6 +5,7 @@ using UnityEngine.Experimental.Rendering;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using XR = UnityEngine.XR;
 
 [DefaultExecutionOrder(10001)]
 public class VRPhoneCamera : MonoBehaviour
@@ -51,12 +52,15 @@ public class VRPhoneCamera : MonoBehaviour
     [SerializeField] private AudioClip shutterSound;
     [SerializeField] private Material flashMaterial;
     [SerializeField] private float flashDuration = 0.15f;
+    [Tooltip("フラッシュ後、撮影した写真を表示して撮影とズームを止める秒数")]
+    [SerializeField, Min(0f)] private float photoReviewDuration = 0.7f;
+    [SerializeField, Range(0f, 1f)] private float blockedShotAmplitude = 0.35f;
+    [SerializeField, Min(0f)] private float blockedShotDuration = 0.08f;
 
     private Material originalScreenMaterial;
-    private bool isFlashActive = false;
+    private bool resumeViewfinder;
     private bool isTriggerDown = false;
-    private Coroutine captureFrame;
-    private Coroutine flashRoutine;
+    private Coroutine captureRoutine;
     private bool readbackPending;
 
     // Zoom state
@@ -188,6 +192,7 @@ public class VRPhoneCamera : MonoBehaviour
         {
             shootAction.action.Enable();
             shootAction.action.performed += OnShootPerformed;
+            shootAction.action.canceled += OnShootCanceled;
         }
 
         // Setup Zoom Action manually for Right Thumbstick Y
@@ -202,17 +207,17 @@ public class VRPhoneCamera : MonoBehaviour
 
     private void OnDisable()
     {
-        if (captureFrame != null) StopCoroutine(captureFrame);
-        captureFrame = null;
-        if (flashRoutine != null) StopCoroutine(flashRoutine);
-        flashRoutine = null;
-        if (isFlashActive && screenRenderer != null) screenRenderer.sharedMaterial = originalScreenMaterial;
-        isFlashActive = false;
+        if (captureRoutine != null)
+        {
+            StopCoroutine(captureRoutine);
+            RestoreViewfinder();
+        }
         isTriggerDown = false;
 
         if (shootAction != null && shootAction.action != null)
         {
             shootAction.action.performed -= OnShootPerformed;
+            shootAction.action.canceled -= OnShootCanceled;
             shootAction.action.Disable();
         }
 
@@ -224,7 +229,7 @@ public class VRPhoneCamera : MonoBehaviour
 
     private void Update()
     {
-        HandleZoom();
+        if (captureRoutine == null) HandleZoom();
     }
 
     private void LateUpdate()
@@ -323,7 +328,10 @@ public class VRPhoneCamera : MonoBehaviour
             if (!isTriggerDown)
             {
                 isTriggerDown = true;
-                CapturePhoto();
+                if (captureRoutine != null || readbackPending)
+                    NotifyBlockedShot();
+                else
+                    CapturePhoto();
             }
         }
         else if (triggerValue < 0.2f)
@@ -332,10 +340,25 @@ public class VRPhoneCamera : MonoBehaviour
         }
     }
 
+    private void OnShootCanceled(InputAction.CallbackContext context)
+    {
+        // An abrupt release to zero can skip the low-value performed callback.
+        isTriggerDown = false;
+    }
+
+    private void NotifyBlockedShot()
+    {
+        if (blockedShotAmplitude <= 0f || blockedShotDuration <= 0f) return;
+        var device = XR.InputDevices.GetDeviceAtXRNode(XR.XRNode.RightHand);
+        if (device.TryGetHapticCapabilities(out var capabilities) &&
+            capabilities.supportsImpulse && capabilities.numChannels > 0)
+            device.SendHapticImpulse(0, blockedShotAmplitude, blockedShotDuration);
+    }
+
     [ContextMenu("Capture Photo")]
     public void CapturePhoto()
     {
-        if (!isActiveAndEnabled || captureFrame != null || readbackPending) return;
+        if (!isActiveAndEnabled || captureRoutine != null || readbackPending) return;
         if (viewfinderCamera == null || viewfinderTexture == null)
         {
             Debug.LogError("VRPhoneCamera: Viewfinder Camera or RenderTexture reference is missing!");
@@ -348,31 +371,48 @@ public class VRPhoneCamera : MonoBehaviour
             audioSource.PlayOneShot(shutterSound);
         }
 
-        // 2. Play flash effect
-        if (!isFlashActive && screenRenderer != null && flashMaterial != null)
+        captureRoutine = StartCoroutine(CaptureAndReview());
+    }
+
+    private IEnumerator CaptureAndReview()
+    {
+        if (uiCanvas != null) uiCanvas.enabled = false;
+        bool flash = screenRenderer != null && flashMaterial != null && flashDuration > 0f;
+        float flashEnd = Time.realtimeSinceStartup + flashDuration;
+        if (flash) screenRenderer.sharedMaterial = flashMaterial;
+
+        try
         {
-            flashRoutine = StartCoroutine(FlashRoutine());
+            yield return new WaitForEndOfFrame();
+            // Keep the saved frame in the phone's RenderTexture while the live show continues.
+            CapturePixels();
+            resumeViewfinder = viewfinderCamera.enabled;
+            viewfinderCamera.enabled = false;
+            if (flash)
+            {
+                while (Time.realtimeSinceStartup < flashEnd) yield return null;
+                if (screenRenderer != null) screenRenderer.sharedMaterial = originalScreenMaterial;
+            }
+            if (photoReviewDuration > 0f)
+                yield return new WaitForSecondsRealtime(photoReviewDuration);
         }
-
-        // 3. Capture image from RenderTexture
-        captureFrame = StartCoroutine(CapturePixelsRoutine());
+        finally
+        {
+            RestoreViewfinder();
+        }
     }
 
-    private IEnumerator FlashRoutine()
+    private void RestoreViewfinder()
     {
-        isFlashActive = true;
-        screenRenderer.sharedMaterial = flashMaterial;
-        yield return new WaitForSecondsRealtime(flashDuration);
         if (screenRenderer != null) screenRenderer.sharedMaterial = originalScreenMaterial;
-        isFlashActive = false;
-        flashRoutine = null;
+        if (resumeViewfinder && viewfinderCamera != null) viewfinderCamera.enabled = true;
+        resumeViewfinder = false;
+        if (uiCanvas != null) uiCanvas.enabled = true;
+        captureRoutine = null;
     }
 
-    private IEnumerator CapturePixelsRoutine()
+    private void CapturePixels()
     {
-        yield return new WaitForEndOfFrame();
-        captureFrame = null;
-
         float zAngle = GetSignedRollAngle();
         float tilt = Mathf.Abs(zAngle);
         int rotation = tilt >= landscapeTiltThreshold && tilt <= 180f - landscapeTiltThreshold
@@ -387,7 +427,7 @@ public class VRPhoneCamera : MonoBehaviour
             !SystemInfo.IsFormatSupported(format, GraphicsFormatUsage.ReadPixels))
         {
             StorePhoto(data, ReadPhoto(viewfinderTexture, rotation));
-            yield break;
+            return;
         }
 
         // Retain a resolved snapshot while the next preview frames are rendered.

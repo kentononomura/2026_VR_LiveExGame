@@ -21,6 +21,13 @@ public sealed class AudienceCircleFacing : MonoBehaviour
     private ParticleSystemRenderer audienceRenderer;
     private Material originalMaterial;
     private Material playbackMaterial;
+    private static readonly int TintColor = Shader.PropertyToID("_TintColor");
+    private static readonly int MatCapColor = Shader.PropertyToID("_MatCapColor");
+    private Color baseTint;
+    private Color baseMatCap;
+    private bool supportsStageWash;
+    private Color stageColor;
+    private float stageStrength;
     private double animationTime;
     private float previousMusicSeconds;
 
@@ -39,6 +46,13 @@ public sealed class AudienceCircleFacing : MonoBehaviour
                 playbackMaterial = new Material(originalMaterial);
                 Shader mixedShader = Resources.Load<Shader>("TestSceneAudience/MixedAudience");
                 if (mixedShader != null) playbackMaterial.shader = mixedShader;
+                supportsStageWash = playbackMaterial.HasProperty(TintColor) && playbackMaterial.HasProperty(MatCapColor);
+                if (supportsStageWash)
+                {
+                    baseTint = playbackMaterial.GetColor(TintColor);
+                    baseMatCap = playbackMaterial.GetColor(MatCapColor);
+                    ApplyStageWash();
+                }
                 playbackMaterial.EnableKeyword("_TIMEUPDATEMODE_MANUAL");
                 playbackMaterial.SetFloat("_TimeUpdateMode", 1f);
                 playbackMaterial.SetFloat("_ManualTime", 0f);
@@ -50,6 +64,24 @@ public sealed class AudienceCircleFacing : MonoBehaviour
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.update += RefreshEditor;
 #endif
+    }
+
+    public void SetStageWash(Color color, float strength)
+    {
+        strength = Mathf.Clamp01(strength);
+        if (stageStrength == strength && (strength == 0f || stageColor == color)) return;
+        stageColor = color;
+        stageStrength = strength;
+        if (playbackMaterial != null && supportsStageWash) ApplyStageWash();
+    }
+
+    private void ApplyStageWash()
+    {
+        // Keep the crowd dim and tint its existing highlights without boosting their HDR peaks.
+        Color tint = baseTint + stageColor * (0.18f * stageStrength);
+        tint.a = baseTint.a;
+        playbackMaterial.SetColor(TintColor, tint);
+        playbackMaterial.SetColor(MatCapColor, Color.Lerp(baseMatCap, baseMatCap * stageColor, stageStrength));
     }
 
     private void OnDisable()

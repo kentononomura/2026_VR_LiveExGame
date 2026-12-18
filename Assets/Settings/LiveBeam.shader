@@ -4,6 +4,7 @@ Shader "Live/Beam"
     {
         [HDR] _BeamColor("Beam Color", Color) = (0.3, 0.4, 0.7, 1)
         [HDR] _SourceColor("Source Color", Color) = (0, 0, 0, 1)
+        [HideInInspector] _BeamHaze("Haze Phase and Strength", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -26,6 +27,7 @@ Shader "Live/Beam"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BeamColor;
                 half4 _SourceColor;
+                float4 _BeamHaze;
             CBUFFER_END
 
             struct Attributes
@@ -57,6 +59,20 @@ Shader "Live/Beam"
                 return output;
             }
 
+            half HazeTransmission(float3 positionWS)
+            {
+                if (_BeamHaze.w <= 0.0) return 1.0h;
+                // All beams sample the same drifting field, including at their intersections.
+                float3 phase = float3(
+                    dot(positionWS, float3(0.31, 0.52, -0.19)),
+                    dot(positionWS, float3(-0.63, 0.35, 0.48)),
+                    dot(positionWS, float3(0.46, 0.94, 0.67))) - _BeamHaze.xyz;
+                half3 wave = abs(frac(phase) * 2.0 - 1.0);
+                wave = wave * wave * (3.0h - 2.0h * wave);
+                half density = dot(wave, half3(0.5h, 0.3h, 0.2h));
+                return 1.0h - _BeamHaze.w * smoothstep(0.18h, 0.82h, density);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -70,7 +86,8 @@ Shader "Live/Beam"
                 }
                 half axialFade = smoothstep(0, 0.04, input.beamData.y)
                     * (1 - smoothstep(0.12, 1, input.beamData.y));
-                return half4(_BeamColor.rgb * (facing * facing * distanceFade * axialFade), 0);
+                half transmission = HazeTransmission(input.positionWS);
+                return half4(_BeamColor.rgb * (facing * facing * distanceFade * axialFade * transmission), 0);
             }
             ENDHLSL
         }

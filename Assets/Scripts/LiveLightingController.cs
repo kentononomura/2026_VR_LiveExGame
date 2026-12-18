@@ -11,6 +11,7 @@ public sealed class LiveLightingController : MonoBehaviour
     private const float BeamLength = 3.7f;
     private static readonly int BeamColor = Shader.PropertyToID("_BeamColor");
     private static readonly int SourceColor = Shader.PropertyToID("_SourceColor");
+    private static readonly int BeamHaze = Shader.PropertyToID("_BeamHaze");
     private static readonly int WallSweep = Shader.PropertyToID("_WallSweep");
     private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
     private static readonly int RimColor = Shader.PropertyToID("_RimColor");
@@ -23,9 +24,13 @@ public sealed class LiveLightingController : MonoBehaviour
 
     private readonly List<Material> ownedMaterials = new List<Material>();
     private readonly List<Material> hairMaterials = new List<Material>();
+    private readonly List<Material> costumeMaterials = new List<Material>();
     private readonly Renderer[] beams = new Renderer[FixturePositions.Length];
+    private readonly Renderer[] crossBeams = new Renderer[2];
+    private Material crossBeamMaterial;
     private StageDirector director;
     private LiveLightingSequence sequence;
+    private AudienceCircleFacing crowd;
     private Transform idolRoot;
     private Transform leftFoot;
     private Transform rightFoot;
@@ -48,9 +53,12 @@ public sealed class LiveLightingController : MonoBehaviour
     private float floorRadius;
     private float beamWidth;
     private readonly Vector3[] floorVertices = new Vector3[FixturePositions.Length * 4];
+    private readonly Vector2[] floorUVs = new Vector2[FixturePositions.Length * 4];
+    private float floorAngle = float.NaN;
     private VolumeProfile volumeProfile;
     private Bloom liveBloom;
     private VolumeProfile photoVolumeProfile;
+    private ColorAdjustments photoAdjustments;
     private float lastSeconds = float.NaN;
     private bool lastReducedEffects;
 
@@ -71,7 +79,11 @@ public sealed class LiveLightingController : MonoBehaviour
 
         SetLayers(stage, Stage);
         SetLayers(idol, Character);
-        if (audience != null) audience.renderingLayerMask = Audience;
+        if (audience != null)
+        {
+            audience.renderingLayerMask = Audience;
+            crowd = audience.GetComponent<AudienceCircleFacing>();
+        }
         foreach (Light light in stage.GetComponentsInChildren<Light>(true)) light.enabled = false;
         Transform legacyBeam = stage.transform.Find("Stage Objects Group/Front Lights Beam");
         if (legacyBeam != null) legacyBeam.gameObject.SetActive(false);
@@ -125,7 +137,7 @@ public sealed class LiveLightingController : MonoBehaviour
             volume.sharedProfile = volumeProfile;
         }
         int photoLayer = LayerMask.NameToLayer("PhotoVolume");
-        if (photoLayer >= 0 && sequence.photoExposure > 0f)
+        if (photoLayer >= 0 && (sequence.photoExposure > 0f || sequence.photoHighlightReduction > 0f))
         {
             var photoVolume = new GameObject("Photo Volume").AddComponent<Volume>();
             photoVolume.gameObject.layer = photoLayer;
@@ -133,7 +145,7 @@ public sealed class LiveLightingController : MonoBehaviour
             photoVolume.isGlobal = true;
             photoVolume.priority = 1;
             photoVolumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-            photoVolumeProfile.Add<ColorAdjustments>().postExposure.Override(sequence.photoExposure);
+            photoAdjustments = photoVolumeProfile.Add<ColorAdjustments>();
             photoVolume.sharedProfile = photoVolumeProfile;
         }
         Apply(-1);
@@ -158,22 +170,26 @@ public sealed class LiveLightingController : MonoBehaviour
                 Material original = slots[i];
                 if (original == null) continue;
                 bool isSkin = original.name == "face" || original.name == "skin1";
-                bool isHair = original.name == "hair" && sequence.hairRimShader != null && sequence.hairRimStrength > 0;
-                if (!isSkin && !isHair) continue;
+                bool isHair = original.name == "hair" && sequence.hairRimStrength > 0;
+                bool isCostume = (original.name == "body" || original.name == "hw_body") &&
+                    sequence.costumeRimStrength > 0;
+                bool useRim = sequence.hairRimShader != null && (isHair || isCostume);
+                if (!isSkin && !useRim) continue;
                 if (!replacements.TryGetValue(original, out Material liveMaterial))
                 {
-                    liveMaterial = isHair ? new Material(sequence.hairRimShader) : new Material(sequence.skinMaterial);
+                    liveMaterial = useRim ? new Material(sequence.hairRimShader) : new Material(sequence.skinMaterial);
                     liveMaterial.name = original.name + " (Live)";
                     Texture albedo = original.GetTexture("_BaseMap");
                     liveMaterial.SetTexture("_BaseMap", albedo);
                     liveMaterial.SetTextureScale("_BaseMap", original.GetTextureScale("_BaseMap"));
                     liveMaterial.SetTextureOffset("_BaseMap", original.GetTextureOffset("_BaseMap"));
                     liveMaterial.SetColor("_BaseColor", original.GetColor("_BaseColor"));
-                    if (isHair)
+                    if (useRim)
                     {
                         Vector3 rearLightDirection = transform.TransformDirection(new Vector3(0, 0.55f, -1).normalized);
                         liveMaterial.SetVector(RimDirection, rearLightDirection);
-                        hairMaterials.Add(liveMaterial);
+                        if (isHair) hairMaterials.Add(liveMaterial);
+                        else costumeMaterials.Add(liveMaterial);
                     }
                     else liveMaterial.SetTexture("_EmissionMap", albedo);
                     replacements.Add(original, liveMaterial);
@@ -192,16 +208,51 @@ public sealed class LiveLightingController : MonoBehaviour
         ownedMaterials.Add(beamMaterial);
         beamMesh = CreateBeamMesh();
         for (int i = 0; i < beams.Length; i++)
+            beams[i] = CreateBeam("Beam " + (i + 1), FixturePositions[i], beamMaterial);
+
+        if (sequence.crossBeamStrength <= 0) return;
+        crossBeamMaterial = new Material(beamMaterial) { name = "Live Cross Beam" };
+        crossBeamMaterial.SetColor(SourceColor, Color.black);
+        ownedMaterials.Add(crossBeamMaterial);
+        for (int i = 0; i < crossBeams.Length; i++)
+            crossBeams[i] = CreateBeam("Cross Beam " + (i + 1), FixturePositions[i + 1], crossBeamMaterial);
+    }
+
+    private Renderer CreateBeam(string beamName, Vector3 position, Material material)
+    {
+        var fixture = new GameObject(beamName);
+        fixture.transform.SetParent(transform, false);
+        fixture.transform.localPosition = position;
+        fixture.AddComponent<MeshFilter>().sharedMesh = beamMesh;
+        MeshRenderer renderer = fixture.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return renderer;
+    }
+
+    private void UpdateCrossBeams(LiveLightingSequence.Cue cue, float seconds, bool reduced)
+    {
+        if (crossBeamMaterial == null) return;
+        float fade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(10f, 15f, cue.sweepDegrees));
+        float intensity = fade * cue.beam * sequence.crossBeamStrength;
+        bool visible = !reduced && intensity > 0.001f;
+        foreach (Renderer beam in crossBeams) beam.enabled = visible;
+        if (!visible) return;
+
+        crossBeamMaterial.SetColor(BeamColor, cue.color * intensity);
+        // Sweep symmetrically behind the performer, keeping the crossing above head height.
+        float angle = 41f + Mathf.Min(9f, 0.5f * cue.sweepDegrees) * Mathf.Sin(seconds * 0.8f);
+        float width = cue.width * 0.55f;
+        foreach (Renderer beam in crossBeams)
         {
-            var fixture = new GameObject("Beam " + (i + 1));
-            fixture.transform.SetParent(transform, false);
-            fixture.transform.localPosition = FixturePositions[i];
-            fixture.AddComponent<MeshFilter>().sharedMesh = beamMesh;
-            MeshRenderer renderer = fixture.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = beamMaterial;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            beams[i] = renderer;
+            Transform fixture = beam.transform;
+            Vector3 origin = fixture.localPosition;
+            float drop = origin.y - floorCenter.y;
+            float reach = drop * Mathf.Tan(angle * Mathf.Deg2Rad);
+            Vector3 offset = new Vector3(-Mathf.Sign(origin.x) * reach, -drop, 0.65f);
+            fixture.localRotation = Quaternion.LookRotation(offset);
+            fixture.localScale = new Vector3(width, width, offset.magnitude / BeamLength);
         }
     }
 
@@ -312,15 +363,11 @@ public sealed class LiveLightingController : MonoBehaviour
         floorMesh = new Mesh { name = "Live Floor Pattern Quads" };
         floorMesh.MarkDynamic();
         floorMesh.vertices = floorVertices;
-        var uv = new Vector2[floorVertices.Length];
+        UpdateFloorUVs(0f);
         var indices = new int[beams.Length * 6];
         for (int i = 0; i < beams.Length; i++)
         {
             int vertex = i * 4;
-            uv[vertex] = new Vector2(-1, -1);
-            uv[vertex + 1] = new Vector2(1, -1);
-            uv[vertex + 2] = new Vector2(-1, 1);
-            uv[vertex + 3] = new Vector2(1, 1);
             int index = i * 6;
             indices[index] = vertex;
             indices[index + 1] = vertex + 2;
@@ -329,10 +376,28 @@ public sealed class LiveLightingController : MonoBehaviour
             indices[index + 4] = vertex + 2;
             indices[index + 5] = vertex + 3;
         }
-        floorMesh.uv = uv;
         floorMesh.triangles = indices;
         floorMesh.bounds = new Bounds(floorCenter, new Vector3(floorRadius * 2, 0.1f, floorRadius * 2));
         projection.AddComponent<MeshFilter>().sharedMesh = floorMesh;
+    }
+
+    private void UpdateFloorUVs(float angle)
+    {
+        if (angle == floorAngle) return;
+        floorAngle = angle;
+        // Rotate the petals in projection space so the beam footprints stay aligned.
+        float cosine = Mathf.Cos(angle);
+        float sine = Mathf.Sin(angle);
+        Vector2 right = new Vector2(cosine, -sine);
+        Vector2 up = new Vector2(sine, cosine);
+        for (int i = 0; i < floorUVs.Length; i += 4)
+        {
+            floorUVs[i] = -right - up;
+            floorUVs[i + 1] = right - up;
+            floorUVs[i + 2] = -right + up;
+            floorUVs[i + 3] = right + up;
+        }
+        floorMesh.SetUVs(0, floorUVs);
     }
 
     private void CreateStageLeds()
@@ -470,6 +535,16 @@ public sealed class LiveLightingController : MonoBehaviour
         if (liveBloom != null) liveBloom.intensity.Override(reduced ? 0f : sequence.bloom);
         wash.color = Color.Lerp(Color.white, cue.color, 0.64f);
         wash.intensity = cue.wash * (reduced ? 0.50f : 0.65f);
+        float chorus = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.68f, 0.9f, cue.beam));
+        if (photoAdjustments != null)
+        {
+            // Follow the wash fade, independent of the LED pulse and moving beams.
+            float brightWash = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.56f, 0.85f, cue.wash));
+            float reduction = sequence.photoHighlightReduction * chorus * brightWash;
+            photoAdjustments.postExposure.Override(sequence.photoExposure - reduction * (reduced ? 0.45f : 1f));
+        }
+        if (crowd != null)
+            crowd.SetStageWash(cue.color, chorus * sequence.audienceWashStrength * (reduced ? 0.45f : 1f));
         if (stageLedRenderer != null)
         {
             float strength = Mathf.Clamp01(sequence.stageLedStrength);
@@ -477,16 +552,19 @@ public sealed class LiveLightingController : MonoBehaviour
             if (stageLedRenderer.enabled)
             {
                 float brightness = Mathf.Lerp(0.16f, reduced ? 0.72f : 1.75f, Mathf.Clamp01(cue.beam));
+                if (!reduced) brightness *= sequence.EvaluateLedPulse(seconds, chorus);
                 Color color = cue.color * (brightness * strength);
                 color.a = 1;
                 stageLedMaterial.SetColor(BaseColor, color);
             }
         }
-        if (hairMaterials.Count > 0)
+        if (hairMaterials.Count > 0 || costumeMaterials.Count > 0)
         {
             Color tint = Color.Lerp(new Color(0.83f, 0.88f, 1f), cue.color, 0.55f);
             float strength = Mathf.Clamp01(0.32f + beamLevel * 0.68f) * sequence.hairRimStrength;
             foreach (Material hair in hairMaterials) hair.SetColor(RimColor, tint * strength);
+            Color costumeRim = tint * (beamLevel * sequence.costumeRimStrength);
+            foreach (Material costume in costumeMaterials) costume.SetColor(RimColor, costumeRim);
         }
         Color beamColor = cue.color * (beamLevel * 0.62f);
         beamMaterial.SetColor(BeamColor, beamColor);
@@ -494,6 +572,13 @@ public sealed class LiveLightingController : MonoBehaviour
             Mathf.Clamp01(sequence.beamSourceStrength);
         Color sourceTint = Color.Lerp(cue.color, Color.white, 0.24f);
         beamMaterial.SetColor(SourceColor, sourceTint * sourceGain);
+        float hazeStrength = reduced ? 0f : chorus * sequence.beamHazeStrength;
+        // Wrap each spatial wave independently to keep its phase precise on mobile GPUs.
+        Vector4 haze = new Vector4(Mathf.Repeat(seconds * 0.11f, 1f),
+            Mathf.Repeat(seconds * 0.17f, 1f), Mathf.Repeat(seconds * 0.23f, 1f), hazeStrength);
+        beamMaterial.SetVector(BeamHaze, haze);
+        if (crossBeamMaterial != null) crossBeamMaterial.SetVector(BeamHaze, haze);
+        UpdateCrossBeams(cue, seconds, reduced);
         if (wallPatternMaterial != null)
         {
             float intensity = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.62f, 0.92f, cue.beam)) *
@@ -517,12 +602,14 @@ public sealed class LiveLightingController : MonoBehaviour
                 // The additive floor patterns now share the same center.
                 float patternLevel = beamLevel * sequence.floorProjectionStrength / beams.Length;
                 floorMaterial.SetColor(BeamColor, cue.color * patternLevel);
+                UpdateFloorUVs(reduced ? 0f : sequence.EvaluateFloorSwing(seconds, chorus));
             }
         }
     }
 
     private void OnDestroy()
     {
+        if (crowd != null) crowd.SetStageWash(Color.black, 0f);
         foreach (Material material in ownedMaterials) Destroy(material);
         if (beamMesh != null) Destroy(beamMesh);
         if (floorMesh != null) Destroy(floorMesh);

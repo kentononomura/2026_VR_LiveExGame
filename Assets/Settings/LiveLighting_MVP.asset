@@ -14,18 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   beamShader: {fileID: 4800000, guid: 86440b4868c04867b90c6ed77c6ece2e, type: 3}
   beamSourceStrength: 0.7
+  beamHazeStrength: 0.24
+  crossBeamStrength: 0.24
   floorProjectionShader: {fileID: 4800000, guid: 3b7215520bbb48ae8b74db2dcc2e28ea, type: 3}
   floorProjectionStrength: 0.55
+  floorSwingDegrees: 32
   wallProjectionShader: {fileID: 4800000, guid: 44fa82cd2c204079b8a7ad82ccbd6cf9, type: 3}
   wallProjectionStrength: 0.26
   floorReflectionStrength: 0.18
   skinMaterial: {fileID: 2100000, guid: 2be9eebdae2440f988020d62db60763a, type: 2}
   hairRimShader: {fileID: 4800000, guid: 2c5d2f6fb47543fdb2a5a02c48937ffa, type: 3}
   hairRimStrength: 0.28
+  costumeRimStrength: 0.2
   stageLedMaterial: {fileID: 2100000, guid: 70dd9bb2e5924ae3ae5ec3963c048457, type: 2}
   stageLedStrength: 0.8
+  bpm: 140
+  beatOffsetSeconds: 0.28
+  stageLedPulseDepth: 0.22
+  audienceWashStrength: 0.5
   bloom: 0.1
   photoExposure: 0.15
+  photoHighlightReduction: 0.25
   opening:
     label: Opening
     seconds: 0
